@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CV Tailor</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; color: #1a1a1a; min-height: 100vh; }
+.container { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+h1 { font-size: 1.75rem; margin-bottom: 4px; }
+.subtitle { color: #666; margin-bottom: 24px; }
+.card { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card h2 { font-size: 1.1rem; margin-bottom: 16px; }
+label { display: block; font-weight: 600; margin-bottom: 4px; font-size: 0.9rem; }
+.hint { color: #888; font-size: 0.8rem; margin-bottom: 8px; }
+textarea, input[type="text"], input[type="url"] { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.95rem; font-family: inherit; margin-bottom: 16px; }
+textarea { min-height: 160px; resize: vertical; }
+input[type="file"] { margin-bottom: 16px; }
+button { padding: 10px 24px; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+.btn-primary { background: #2563eb; color: #fff; }
+.btn-primary:hover { background: #1d4ed8; }
+.btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+.btn-danger { background: #ef4444; color: #fff; font-size: 0.85rem; padding: 6px 14px; }
+.btn-danger:hover { background: #dc2626; }
+.btn-outline { background: transparent; border: 1px solid #d1d5db; color: #374151; }
+.btn-outline:hover { background: #f9fafb; }
+.cv-info { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cv-info span { color: #16a34a; font-weight: 600; }
+.spinner-wrap { text-align: center; padding: 40px 0; }
+.spinner { width: 40px; height: 40px; border: 4px solid #e5e7eb; border-top-color: #2563eb; border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner-wrap p { margin-top: 12px; color: #666; }
+.notes { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px; margin-bottom: 16px; white-space: pre-wrap; font-size: 0.9rem; line-height: 1.5; }
+.md-preview { background: #fafafa; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; max-height: 500px; overflow-y: auto; font-size: 0.9rem; line-height: 1.5; }
+.md-preview h1, .md-preview h2, .md-preview h3 { margin-top: 12px; margin-bottom: 4px; }
+.md-preview ul { padding-left: 20px; }
+.md-preview li { margin-bottom: 2px; }
+.actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 12px; margin-bottom: 16px; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>CV Tailor</h1>
+  <p class="subtitle">AI-powered CV tailoring for specific job applications</p>
+
+  <div id="error" class="error hidden"></div>
+
+  <!-- State 1: Upload CV -->
+  <div id="upload-section" class="card hidden">
+    <h2>Upload Your Master CV</h2>
+    <p class="hint">Upload your complete CV as a PDF. This will be used as the source for all tailored versions.</p>
+    <input type="file" id="cv-file" accept=".pdf">
+    <button class="btn-primary" onclick="uploadCV()">Upload CV</button>
+  </div>
+
+  <!-- State 2: Tailor Form -->
+  <div id="form-section" class="card hidden">
+    <div class="cv-info" style="margin-bottom:20px">
+      <span id="cv-status-text">CV uploaded</span>
+      <button class="btn-danger" onclick="deleteCV()">Remove CV</button>
+    </div>
+    <label for="job-desc">Job Description *</label>
+    <p class="hint">Paste the full job description here</p>
+    <textarea id="job-desc" placeholder="Paste the job description..."></textarea>
+
+    <label for="job-url">Job Posting URL</label>
+    <p class="hint">Optional — will scrape for additional context</p>
+    <input type="url" id="job-url" placeholder="https://...">
+
+    <label for="company-url">Company Website URL</label>
+    <p class="hint">Optional — about/careers page works best</p>
+    <input type="url" id="company-url" placeholder="https://...">
+
+    <label for="linkedin-url">LinkedIn Job/Company URL</label>
+    <p class="hint">Optional</p>
+    <input type="url" id="linkedin-url" placeholder="https://linkedin.com/...">
+
+    <button class="btn-primary" id="generate-btn" onclick="generate()">Generate Tailored CV</button>
+  </div>
+
+  <!-- Loading State -->
+  <div id="loading-section" class="hidden">
+    <div class="card spinner-wrap">
+      <div class="spinner"></div>
+      <p id="loading-text">Analyzing job description...</p>
+    </div>
+  </div>
+
+  <!-- State 3: Result -->
+  <div id="result-section" class="hidden">
+    <div class="card">
+      <h2>Tailoring Notes</h2>
+      <div id="result-notes" class="notes"></div>
+    </div>
+    <div class="card">
+      <h2>Tailored CV Preview</h2>
+      <div id="result-preview" class="md-preview"></div>
+      <div class="actions">
+        <button class="btn-primary" id="download-pdf-btn">Download PDF</button>
+        <button class="btn-outline" id="download-md-btn">Download Markdown</button>
+        <button class="btn-outline" onclick="showForm()">Tailor Another</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let currentPdfFilename = '';
+
+async function checkStatus() {
+  try {
+    const resp = await fetch('/api/v1/cv-status');
+    const data = await resp.json();
+    if (data.uploaded) {
+      $('cv-status-text').textContent = `CV: ${data.filename} (${data.page_count} page${data.page_count > 1 ? 's' : ''})`;
+      showSection('form-section');
+    } else {
+      showSection('upload-section');
+    }
+  } catch (e) {
+    showError('Failed to connect to server.');
+  }
+}
+
+function showSection(id) {
+  ['upload-section', 'form-section', 'loading-section', 'result-section'].forEach(s => {
+    $(s).classList.toggle('hidden', s !== id);
+  });
+}
+
+function showError(msg) {
+  $('error').textContent = msg;
+  $('error').classList.remove('hidden');
+  setTimeout(() => $('error').classList.add('hidden'), 8000);
+}
+
+function showForm() {
+  showSection('form-section');
+}
+
+async function uploadCV() {
+  const file = $('cv-file').files[0];
+  if (!file) { showError('Please select a PDF file.'); return; }
+
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    const resp = await fetch('/api/v1/upload-cv', { method: 'POST', body: form });
+    const data = await resp.json();
+    if (!resp.ok) { showError(data.detail || 'Upload failed'); return; }
+    checkStatus();
+  } catch (e) {
+    showError('Upload failed: ' + e.message);
+  }
+}
+
+async function deleteCV() {
+  await fetch('/api/v1/cv', { method: 'DELETE' });
+  $('cv-file').value = '';
+  showSection('upload-section');
+}
+
+async function generate() {
+  const jobDesc = $('job-desc').value.trim();
+  if (!jobDesc) { showError('Please enter a job description.'); return; }
+
+  $('generate-btn').disabled = true;
+  showSection('loading-section');
+
+  const steps = [
+    'Analyzing job description...',
+    'Scraping additional context...',
+    'Extracting job requirements...',
+    'Tailoring your CV...',
+    'Generating PDF...'
+  ];
+  let step = 0;
+  const stepInterval = setInterval(() => {
+    step++;
+    if (step < steps.length) $('loading-text').textContent = steps[step];
+  }, 8000);
+
+  try {
+    const resp = await fetch('/api/v1/tailor', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        job_description: jobDesc,
+        job_url: $('job-url').value.trim(),
+        company_url: $('company-url').value.trim(),
+        linkedin_url: $('linkedin-url').value.trim(),
+      }),
+    });
+
+    clearInterval(stepInterval);
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      showError(data.detail || 'Tailoring failed');
+      showSection('form-section');
+      $('generate-btn').disabled = false;
+      return;
+    }
+
+    currentPdfFilename = data.pdf_filename;
+
+    $('result-notes').textContent = data.notes;
+    $('result-preview').innerHTML = simpleMarkdown(data.markdown);
+
+    $('download-pdf-btn').onclick = () => {
+      window.open('/api/v1/result/' + currentPdfFilename, '_blank');
+    };
+    $('download-md-btn').onclick = () => {
+      window.open('/api/v1/result/' + currentPdfFilename.replace('.pdf', '.md'), '_blank');
+    };
+
+    showSection('result-section');
+  } catch (e) {
+    clearInterval(stepInterval);
+    showError('Request failed: ' + e.message);
+    showSection('form-section');
+  }
+  $('generate-btn').disabled = false;
+}
+
+function simpleMarkdown(md) {
+  return md
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+}
+
+checkStatus();
+</script>
+</body>
+</html>
